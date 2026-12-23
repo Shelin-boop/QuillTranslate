@@ -1,2 +1,5 @@
 *.jsonl
 __pycache__/
+aqtinstall.log
+build/
+*.qbpkg
