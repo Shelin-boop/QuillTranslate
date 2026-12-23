@@ -1,0 +1,24 @@
+name: Desktop packages
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          archives: qtbase
+          install-deps: 'true'
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release
+      - run: python package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuillTranslate-${{ matrix.os }}
+          path: '*.qbpkg'
