@@ -365,16 +365,21 @@ void Translator::request(QString mode) {
         QJsonObject{{"num_ctx", 4096},
                     {"num_predict", 1400},
                     {"temperature", mode == "alternatives" ? 0.6 : 0.15}};
-    if (mode == "translate" && !input["context"].toString().isEmpty())
-      instruction += " Choose the idiomatic sense that best fits this scene. "
-                     "Do not output the scene: " +
-                     context->toPlainText();
+    QString passage = src;
+    if (mode == "translate" && !input["context"].toString().isEmpty()) {
+      instruction =
+          "Background (never translate this): " + context->toPlainText() +
+          "\n" + instruction +
+          " Translate only what is inside <source>. Be careful who performs "
+          "each action.";
+      passage = "<source>" + src + "</source>";
+    }
     data["messages"] = QJsonArray{
         QJsonObject{{"role", "system"}, {"content", instruction}},
         QJsonObject{
             {"role", "user"},
             {"content", mode == "translate"
-                            ? src
+                            ? passage
                             : QString::fromUtf8(QJsonDocument(input).toJson(
                                   QJsonDocument::Compact))}}};
     data["keep_alive"] = "2m";
@@ -443,6 +448,17 @@ void Translator::request(QString mode) {
       return;
     }
     if (mode == "translate") {
+      if (answer.startsWith("<source>") && answer.endsWith("</source>"))
+        answer = answer.mid(8, answer.size() - 17).trimmed();
+      if (answer.isEmpty() ||
+          (use->isChecked() &&
+           (answer.contains("[…]") || answer.contains("[...]")) &&
+           !src.contains("[…]") && !src.contains("[...]"))) {
+        status->setText(
+            t("Possible extra context. Try again without context.",
+              "Möglicher Zusatztext. Ohne Kontext erneut versuchen."));
+        return;
+      }
       target->selectAll();
       target->insertPlainText(answer);
       notes->clear();
