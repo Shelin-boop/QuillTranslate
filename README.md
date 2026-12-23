@@ -1,12 +1,12 @@
-# QuillTranslate 0.1 RC1
+# QuillTranslate 0.1.1 RC2
 
 [English and German installation guide](Guide.md) · [Desktop builds](https://github.com/Shelin-boop/QuillTranslate/actions/workflows/build.yml)
 
 Translate German ↔ American English inside Quillbinder. Type or paste, or import a manuscript selection with optional nearby context. Switch between the inspector and a separate window without losing the text. Review alternatives, request an explanation, or check meaning before copying or inserting plain text.
 
-**Requirements.** Quillbinder desktop 0.109.1 or later with the matching Qt 6.12 r2 runtime, and [Ollama](https://ollama.com/download) running locally on its default port. Select one of four local Qwen3.5 sizes and download once. No model is bundled. Start with **4b** on 16 GB. Treat **2b** as experimental even for short passages. It reversed the speaker and listener in a request for help during testing.
+**Requirements.** Quillbinder desktop 0.109.1 or later with the Qt 6.12 r2 runtime on x86-64 (AVX, BMI2 and SSE4.2). The package includes a CPU-only llama.cpp engine. Choose one Qwen3.5 model and confirm the download inside the translator. No server, second application, terminal or account is required. Only model downloads contact the network. The file provider is registry.ollama.ai. Each GGUF is verified against the pinned size and SHA-256 before installation. RC1 users need one new download.
 
-**Limits.** This is an unsigned independent test package. Use a copy of your document. Generated explanations and checks can be wrong. Always review the result. RC1 has no automatic hardware detection, built-in engine, direct GGUF import, dictionary database, glossary, background live translation or saved session history. No guarantee of unrestricted output or parity with DeepL. The interface uses German for German system locales and English otherwise.
+**Limits.** Unsigned independent test package. Use a copy of your document. Review every translation. Try 4B on 16 GB. Treat 2B as experimental. Larger models are untested. No automatic hardware detection, direct GGUF import, dictionary database, glossary, background live translation or saved session history. No guarantee of unrestricted output or parity with DeepL. The interface uses German for German system locales and English otherwise.
 
 ## Building and testing
 
@@ -19,9 +19,9 @@ ctest --test-dir build -C Release --output-on-failure
 python package.py
 ```
 
-The smoke test loads the plugin, uses a simulated editor selection and moves the session between views. Set QT_REAL_TEST=1 to also require a live local 2b translation. Run `python benchmark/ollama_sample.py qwen3.5:4b` for the RC prompt sample. The general evaluation runner below uses a different prompt.
+The smoke test loads the plugin, uses a simulated editor selection and moves the session between views. For the optional offline test, set QT_REAL_TEST=1 and QT_MODEL_DIR to the directory containing the downloaded GGUF named by digest. QT_MODEL_INDEX defaults to 0 (2B) or use 1 (4B). Set QT_DOWNLOAD_TEST=1 with an empty QT_MODEL_DIR only to test a real network download (the test automatically confirms the selected model). Model files are released after each job. The benchmark directory contains historical RC1 comparisons with a different engine.
 
-GPL-3.0. ToolApi.h is copied from [Quillbinder Translation Helper v0.109.3-rc10](https://github.com/Shelin-boop/Quillbinder_Collection/tree/v0.109.3-rc10/addons/translation-proofreading/source/third_party/quillbinder). Ollama and models are distributed separately under their own licenses.
+GPL-3.0. ToolApi.h is copied from [Quillbinder Translation Helper v0.109.3-rc10](https://github.com/Shelin-boop/Quillbinder_Collection/tree/v0.109.3-rc10/addons/translation-proofreading/source/third_party/quillbinder). The statically linked llama.cpp b8500 engine is MIT licensed. Qwen3.5 language data downloads separately under Apache 2.0. Both notices are included.
 
 ## Evaluating candidates
 

@@ -90,6 +90,31 @@ int main(int argc, char **argv) {
   if (tool->openWindows() || split->orientation() != Qt::Vertical ||
       source->toPlainText() != host.selectedText())
     return 5;
+  if (qEnvironmentVariableIsSet("QT_DOWNLOAD_TEST")) {
+    app.setQuitOnLastWindowClosed(false);
+    QTimer::singleShot(100, &app, [] {
+      if (auto box =
+              qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+        box->button(QMessageBox::Yes)->click();
+    });
+    if (!click("Download"))
+      return 8;
+    QTimer monitor;
+    QObject::connect(&monitor, &QTimer::timeout, &app, [&] {
+      for (auto label : panel->findChildren<QLabel *>()) {
+        auto msg = label->text();
+        qInfo() << msg;
+        if (msg.contains("failed") || msg.startsWith("Ready") ||
+            msg.contains("needed"))
+          app.quit();
+      }
+    });
+    monitor.start(3000);
+    QTimer::singleShot(600000, &app, &QCoreApplication::quit);
+    app.exec();
+    if (QDir(host.dataDir("")).entryList({"*.gguf"}, QDir::Files).isEmpty())
+      return 9;
+  }
   if (qEnvironmentVariableIsSet("QT_REAL_TEST")) {
     if (!click("Translate"))
       return 6;
