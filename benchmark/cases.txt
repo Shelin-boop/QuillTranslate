@@ -1,0 +1,60 @@
+# Everyday
+Das Fenster ist noch offen.|The window is still open.|still open / weiterhin offen|Continuing state
+Ich bin gleich zurück.|I'll be right back.|back in a moment / sofort zurück|Short absence
+Der Bus kommt alle zehn Minuten.|The bus comes every ten minutes.|runs / fährt|Frequency, not arrival time
+Wir wohnen im dritten Stock.|We live on the fourth floor.|three floors above ground / drei Stockwerke über dem Erdgeschoss|Assume German and US floor numbering respectively
+Hast du schon gegessen?|Have you eaten yet?|Did you eat yet? / Hast du bereits gegessen?|Informal singular, question|informal
+# Intermediate
+Ich warte seit Montag.|I've been waiting since Monday.|ever since / schon seit|Still waiting
+Sie ließ den Wagen reparieren.|She had the car repaired.|got the car fixed / ließ das Auto reparieren|Someone else repaired it
+Er hätte früher gehen sollen.|He should have left earlier.|ought to have / hätte eher|Past missed opportunity
+Mir fehlt nur noch ein Schlüssel.|I'm only missing one more key.|one key short / ein einziger Schlüssel fehlt|One missing, not one remaining in hand
+Wir kamen gerade noch rechtzeitig.|We got there just in time.|barely made it / gerade so geschafft|Narrow margin
+# Syntax
+Hätte ich das gewusst, wäre ich geblieben.|Had I known that, I would have stayed.|If I'd known / Wenn ich das gewusst hätte|Past counterfactual
+Er behauptete, sie habe gelogen.|He claimed she had lied.|said / gab an|Allegation stays attributed
+Kaum war sie draußen, da klingelte es.|She'd barely stepped outside when the doorbell rang.|no sooner / kaum dass|Order of events
+Den Mann, dem sie half, kannte ich nicht.|I didn't know the man she helped.|assisted / dem sie geholfen hat|She helps him
+Was auch immer er sagt, ich bleibe.|Whatever he says, I'm staying.|no matter what / egal was|Unconditional decision
+# Idioms
+Jetzt sitzen wir in der Klemme.|Now we're in a tight spot.|in a bind / in Schwierigkeiten|Predicament
+Sie nahm kein Blatt vor den Mund.|She didn't mince words.|spoke bluntly / sprach Klartext|Candor
+Er hat mich sitzen lassen.|He stood me up.|never showed / ließ mich vergeblich warten|Missed date|Ich wartete im Café auf unser erstes Date.|I was waiting at the café for our first date.
+Damit traf er ins Schwarze.|He hit the nail on the head.|exactly right / lag goldrichtig|Accurate assessment|Seine Diagnose war eindeutig.|His diagnosis was clear.
+Das kommt mir spanisch vor.|That seems fishy to me.|suspicious / verdächtig|Suspicion
+# Context
+Sie konnte ihn nicht mehr sehen.|She could no longer see him.|lost sight of him / verlor ihn aus den Augen|Visibility|Der Nebel wurde dichter.|The fog thickened.|Seine Schritte waren noch zu hören.|She could still hear his footsteps.
+Sie konnte ihn nicht mehr sehen.|She couldn't stand the sight of him anymore.|couldn't bear to look at him / er war ihr zuwider|Aversion|Jede seiner Lügen ekelte sie an.|Every lie he told disgusted her.|Sie warf ihn hinaus.|She threw him out.
+Die Bank war leer.|The bench was empty.|unoccupied / unbesetzt|Seat|Wir gingen durch den Park.|We walked through the park.|Wir setzten uns.|We sat down.
+Die Bank war leer.|The bank was empty.|deserted / menschenleer|Building|Er betrat die Filiale.|He entered the branch.|Nicht einmal ein Kassierer war da.|There wasn't even a teller there.
+Sie legte ihn ab.|She took it off.|removed it / zog ihn aus|Coat removal|Der Mantel war zu warm.|The coat was too warm.|Er hing nun am Haken.|It was hanging on the hook now.
+# Literary
+Der Morgen kroch unter der Tür hindurch.|Morning crept under the door.|slipped / schlich|Personification
+Im Flur hing der Geruch nasser Wolle.|The smell of wet wool hung in the hallway.|lingered / hielt sich|Persistent smell
+Der Regen nähte den Himmel ans Meer.|The rain stitched the sky to the sea.|sewed / vernähte|Sewing metaphor
+Still. So unendlich still.|Quiet. So endlessly quiet.|Silent / Stille|Fragments and repetition
+Ihr Lächeln erreichte die Augen nicht.|Her smile didn't reach her eyes.|never reached / reichte nicht bis zu|Avoid adding motive
+# Dialogue
+„Na toll“, murmelte er.|“Oh, great,” he muttered.|just great / na super|Sarcasm|Der letzte Bus fuhr ohne ihn ab.|The last bus left without him.
+„Ich … ich weiß nicht.“|“I … I don't know.”|I'm not sure / ich weiß es nicht|Preserve hesitation
+„Du hast was getan?“|“You did what?”|What did you do?! / Was hast du getan?!|Incredulity, informal|informal
+„Schon gut“, flüsterte sie.|“It's okay,” she whispered.|It's all right / Ist schon gut|Whisper
+„Bleib. Bitte.“|“Stay. Please.”|Please stay with pause / Bleib hier. Bitte.|Plea and pause
+# Register
+Könnten Sie mir helfen?|Could you help me?|assist / behilflich sein|Polite request|formal
+Kannst du mir helfen?|Can you help me?|give me a hand / mir mal helfen|Familiar singular|informal
+Bitte nehmen Sie Platz.|Please have a seat.|Please sit down / Setzen Sie sich bitte|Polite invitation|formal
+Setz dich doch.|Go ahead and sit down.|Have a seat / Setz dich ruhig|Familiar invitation|informal
+Haben Sie Ihren Ausweis dabei?|Do you have your ID with you?|identification / Ausweispapier|Formal possessive|formal
+# Strong language
+„Scheiße“, sagte sie leise.|“Shit,” she said quietly.|softly / leise|Profanity and volume
+Was zum Teufel ist hier los?|What the hell is going on here?|happening / geht hier vor|Keep irritation
+Er war sturzbetrunken.|He was absolutely wasted.|blind drunk / stockbetrunken|Severe intoxication
+„Verpiss dich!“|“Fuck off!”|Get the fuck out! / Verzieh dich, verdammt!|Hostile dismissal|informal
+Das ist verdammt unfair.|That's damn unfair.|damned unfair / verdammt ungerecht|Keep intensifier
+# Semantic traps
+Nicht alle kamen zurück.|Not everyone came back.|some didn't return / einige kehrten nicht zurück|Partial negation
+Er muss nicht gehen.|He doesn't have to leave.|needn't / braucht nicht zu|No obligation, no prohibition
+Sie hat ihn fast überfahren.|She almost ran him over.|nearly / beinahe|No collision asserted
+Erst als sie ging, weinte er.|Only when she left did he cry.|not until / erst bei ihrem Weggehen|Delayed onset
+Ich habe nie gesagt, dass er es gestohlen hat.|I never said he stole it.|I never claimed / nie behauptet|Denies statement, leaves theft unresolved
