@@ -7,10 +7,14 @@ struct Host : ToolHost {
   QString appVersion() const override { return {}; }
   QWidget *window() const override { return {}; }
   QStringList contentDirs(const QString &kind) const override { return {}; }
-  QString dataDir(const QString &toolId) const override { return {}; }
+  QString dataDir(const QString &toolId) const override {
+    return qEnvironmentVariable("QT_MODEL_DIR");
+  }
   QVariant setting(const QString &toolId, const QString &key,
                    const QVariant &def = QVariant()) const override {
-    return def;
+    return key == "localSize"
+               ? QVariant(qEnvironmentVariableIntValue("QT_MODEL_INDEX"))
+               : def;
   }
   void setSetting(const QString &toolId, const QString &key,
                   const QVariant &value) override {}
@@ -35,7 +39,7 @@ struct Host : ToolHost {
                        const QString &icon, const QString &toolTip) override {}
   void showOptions(const QString &toolId) override {}
   void showMessage(const QString &text, int milliseconds) override {}
-  int aiThreads() const override { return {}; }
+  int aiThreads() const override { return 3; }
   void modelMessage(bool on) override {}
   void keepRunning(const QString &reason, bool on) override {}
   void lowerThreadPriority() override {}

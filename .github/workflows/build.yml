@@ -5,6 +5,7 @@ permissions:
 jobs:
   package:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-2022, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
@@ -15,7 +16,7 @@ jobs:
           version: '6.8.3'
           install-deps: 'true'
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build --config Release
+      - run: cmake --build build --config Release --parallel 3
       - run: ctest --test-dir build -C Release --output-on-failure
       - run: python package.py
       - uses: actions/upload-artifact@v4

@@ -1,14 +1,17 @@
 #include "ToolApi.h"
+#include "local.h"
 #include <QtNetwork>
 #include <QtWidgets>
 using namespace qb::tools;
 
 class Translator final : public QObject,
                          public ToolInterface,
-                         public ToolExtension {
+                         public ToolExtension,
+                         public ToolLicenses {
   Q_OBJECT
   Q_PLUGIN_METADATA(IID QB_TOOL_IID)
-  Q_INTERFACES(qb::tools::ToolInterface qb::tools::ToolExtension)
+  Q_INTERFACES(
+      qb::tools::ToolInterface qb::tools::ToolExtension qb::tools::ToolLicenses)
   ToolHost *host = nullptr;
   QPointer<QWidget> dock, panel;
   QPointer<QDialog> window;
@@ -19,15 +22,28 @@ class Translator final : public QObject,
   QSplitter *split;
   QNetworkAccessManager net;
   QPointer<QNetworkReply> job;
+  QThread *worker = nullptr;
+  QString result;
+  std::atomic_bool stop{false};
+  QString reservation;
   bool de = QLocale().language() == QLocale::German;
   QString t(QString en, QString german) const { return de ? german : en; }
   QString tab = "quilltranslate.panel";
   QString cmd = "quilltranslate.open";
 
 public:
+  QString licenseText() const override {
+    QString text;
+    for (const auto key : {"llama", "qwen"}) {
+      QFile f(QString(":/quilltranslate/") + key + "-license.txt");
+      if (f.open(QIODevice::ReadOnly))
+        text += QString(key) + "\n" + QString::fromUtf8(f.readAll()) + "\n";
+    }
+    return text;
+  }
   QString id() const override { return "quilltranslate"; }
   QString name() const override { return "QuillTranslate"; }
-  QString version() const override { return "0.1.0"; }
+  QString version() const override { return "0.1.1"; }
   QString optionsPage() const override { return {}; }
   QString optionsTitle() const override { return {}; }
   QString optionsIcon() const override { return {}; }
@@ -47,12 +63,19 @@ public:
              "preferences-desktop-locale",
              name()}};
   }
-  void setHost(ToolHost *h) override {
-    host = h;
-    net.setProxy(QNetworkProxy::NoProxy);
-  }
+  void setHost(ToolHost *h) override { host = h; }
   int openWindows() const override { return window && window->isVisible(); }
   void shutdown() override {
+    stop = true;
+    if (worker) {
+      worker->disconnect(this);
+      worker->wait();
+      delete worker;
+      worker = nullptr;
+    }
+    if (host && !reservation.isEmpty())
+      host->modelUnloaded(reservation);
+    reservation.clear();
     if (job) {
       job->disconnect(this);
       job->abort();
@@ -161,10 +184,11 @@ private:
     style = combo({t("Faithful", "Originalnah"), t("Literary", "Literarisch"),
                    t("Natural", "Natürlich"), t("Literal", "Wörtlich")});
     line();
-    model = combo({"qwen3.5:2b", "qwen3.5:4b", "qwen3.5:9b", "qwen3.5:27b"});
-    model->setEditable(false);
-    model->setCurrentText(
-        host->setting(id(), "model", "qwen3.5:2b").toString());
+    model = combo({});
+    for (const auto &m : models)
+      model->addItem(QString::fromUtf8(m.label));
+    model->setCurrentIndex(
+        qBound(0, host->setting(id(), "localSize", 0).toInt(), 3));
     model->setMinimumWidth(90);
     model->setSizeAdjustPolicy(
         QComboBox::AdjustToMinimumContentsLengthWithIcon);
@@ -172,12 +196,12 @@ private:
     button("?", [this] {
       QMessageBox::information(
           panel, name(),
-          t("Install and open Ollama from ollama.com/download. Start with 2b. "
-            "Try 4b on 16 GB or 9b on 32 GB. Download once per model. Keep "
-            "Ollama running. Only use local models.",
-            "Ollama von ollama.com/download installieren und starten. Mit 2b "
-            "beginnen. Bei 16 GB 4b, bei 32 GB 9b testen. Jedes Modell einmal "
-            "laden. Ollama geöffnet lassen. Nur lokale Modelle verwenden."));
+          t("The translation engine is included. Download one model here. Try "
+            "2B for 8 GB of memory or 4B for 16 GB. Text stays on this "
+            "computer.",
+            "Die Übersetzung ist eingebaut. Hier einmal ein Modell laden. Bei "
+            "8 GB Arbeitsspeicher 2B wählen, bei 16 GB 4B. Der Text bleibt auf "
+            "diesem Computer."));
     });
     line();
     button(t("Get selection", "Auswahl holen"), [this] { selection(); });
@@ -201,6 +225,7 @@ private:
     line();
     button(t("Translate", "Übersetzen"), [this] { request("translate"); });
     button(t("Stop", "Stopp"), [this] {
+      stop = true;
       if (job)
         job->abort();
     });
@@ -247,7 +272,8 @@ private:
         "Select a word or phrase, then choose Explain or Alternatives.",
         "Wort oder Ausdruck markieren, dann Erklären oder Varianten wählen."));
     layout->addWidget(notes, 1);
-    status = new QLabel(t("Ready · local Ollama", "Bereit · lokales Ollama"));
+    status = new QLabel(
+        t("Ready · on this computer", "Bereit · auf diesem Computer"));
     status->setWordWrap(true);
     layout->addWidget(status);
     connect(source, &QPlainTextEdit::textChanged, panel, [this] {
@@ -291,23 +317,117 @@ private:
         doc.mid(start, i - start).right(600) + " […] " +
         doc.mid(i + s.size(), f.position() - i - s.size()).left(600));
   }
+  void busy(bool on) {
+    if (!panel)
+      return;
+    for (auto c : panel->findChildren<QComboBox *>())
+      c->setEnabled(!on);
+    context->setReadOnly(on);
+    use->setEnabled(!on);
+  }
+  void download(Model spec, const QString &path, const QString &label) {
+    QString size = QString::number(spec.bytes / 1e9, 'f', 2) + " GB";
+    if (QStorageInfo(QFileInfo(path).absolutePath()).bytesAvailable() <
+        spec.bytes + 50000000) {
+      status->setText(t("More free disk space needed. ",
+                        "Mehr freier Speicherplatz nötig. ") +
+                      size);
+      return;
+    }
+    if (QMessageBox::question(
+            panel, name(),
+            label + " · " + size + "\n" +
+                t("Download Qwen3.5 language data once? The text stays on your "
+                  "computer. No other program is needed.",
+                  "Sprachdaten für Qwen3.5 einmalig laden? Der Text bleibt auf "
+                  "diesem Computer. Kein weiteres Programm nötig.") +
+                "\nregistry.ollama.ai · Apache 2.0") != QMessageBox::Yes)
+      return;
+    auto file = std::make_shared<QSaveFile>(path);
+    if (!file->open(QIODevice::WriteOnly)) {
+      status->setText(file->errorString());
+      return;
+    }
+    auto hash =
+        std::make_shared<QCryptographicHash>(QCryptographicHash::Sha256);
+    QNetworkRequest req(QUrl(
+        QString("https://registry.ollama.ai/v2/library/qwen3.5/blobs/sha256:") +
+        spec.digest));
+    req.setTransferTimeout(120000);
+    busy(true);
+    status->setText(t("Downloading…", "Download läuft…"));
+    job = net.get(req);
+    job->setReadBufferSize(4 * 1024 * 1024);
+    auto reply = job.data();
+    auto drain = [reply, file, hash, spec] {
+      while (reply->bytesAvailable() > 0) {
+        auto chunk = reply->read(1024 * 1024);
+        if (chunk.isEmpty() || file->pos() + chunk.size() > spec.bytes ||
+            file->write(chunk) != chunk.size())
+          return false;
+        hash->addData(chunk);
+      }
+      return true;
+    };
+    connect(reply, &QNetworkReply::readyRead, this,
+            [this, drain, reply, file, spec] {
+              if (!drain()) {
+                file->cancelWriting();
+                reply->abort();
+                return;
+              }
+              if (panel)
+                status->setText(
+                    QString("%1 %").arg(file->pos() * 100 / spec.bytes));
+            });
+    connect(reply, &QNetworkReply::finished, this,
+            [this, reply, file, hash, drain, spec, label] {
+              job = nullptr;
+              reply->deleteLater();
+              busy(false);
+              bool ok = reply->error() == QNetworkReply::NoError && drain() &&
+                        file->pos() == spec.bytes &&
+                        hash->result().toHex() == spec.digest && file->commit();
+              if (!panel)
+                return;
+              if (ok)
+                status->setText(t("Ready · ", "Bereit · ") + label);
+              else if (stop)
+                status->setText(t("Stopped", "Gestoppt"));
+              else
+                status->setText(
+                    t("Download failed. Retry. ",
+                      "Download fehlgeschlagen. Erneut versuchen. ") +
+                    (reply->error() ? reply->errorString()
+                                    : t("File check failed.",
+                                        "Dateiprüfung fehlgeschlagen.")));
+            });
+  }
   void request(QString mode);
 };
 void Translator::request(QString mode) {
-  if (job)
+  if (job || worker || model->currentIndex() < 0)
     return;
-  const auto m = model->currentText().trimmed();
-  if (model->findText(m, Qt::MatchExactly) < 0)
+  stop = false;
+  int index = model->currentIndex();
+  auto spec = models[index];
+  QString m = model->currentText();
+  host->setSetting(id(), "localSize", index);
+  QDir dir(host->dataDir(id()));
+  if (dir.path() == "." || !dir.mkpath(".")) {
+    status->setText(
+        t("Cannot open model folder.", "Modellordner nicht verfügbar."));
     return;
-  const bool pull = mode == "pull";
+  }
+  auto path = dir.filePath(QString(spec.digest) + ".gguf");
+  if (QFileInfo(path).size() != spec.bytes) {
+    download(spec, path, m);
+    return;
+  }
   auto src = source->toPlainText(), dst = target->toPlainText();
-  if (pull) {
-    if (QMessageBox::question(
-            panel, name(),
-            t("Download from Ollama over the internet? Several GB.",
-              "Über das Internet von Ollama laden? Mehrere GB.") +
-                "\n" + m) != QMessageBox::Yes)
-      return;
+  if (mode == "pull") {
+    status->setText(t("Already installed · ", "Bereits installiert · ") + m);
+    return;
   } else if (src.trimmed().isEmpty() ||
              (mode == "check" && dst.trimmed().isEmpty()) ||
              src.size() + context->toPlainText().size() +
@@ -319,9 +439,7 @@ void Translator::request(QString mode) {
                       "braucht eine Übersetzung."));
     return;
   }
-  host->setSetting(id(), "model", m);
-  QJsonObject data{{"model", m}, {"stream", pull}};
-  if (!pull) {
+  {
     QString language =
         direction->currentIndex() ? "German" : "American English";
     QString feedback = de ? "German" : "English";
@@ -360,11 +478,6 @@ void Translator::request(QString mode) {
                       "explain the differences in " +
                       feedback + ".";
     }
-    data["think"] = false;
-    data["options"] =
-        QJsonObject{{"num_ctx", 4096},
-                    {"num_predict", 1400},
-                    {"temperature", mode == "alternatives" ? 0.6 : 0.15}};
     QString passage = src;
     if (mode == "translate" && !input["context"].toString().isEmpty()) {
       instruction =
@@ -374,99 +487,72 @@ void Translator::request(QString mode) {
           "each action.";
       passage = "<source>" + src + "</source>";
     }
-    data["messages"] = QJsonArray{
-        QJsonObject{{"role", "system"}, {"content", instruction}},
-        QJsonObject{
-            {"role", "user"},
-            {"content", mode == "translate"
-                            ? passage
-                            : QString::fromUtf8(QJsonDocument(input).toJson(
-                                  QJsonDocument::Compact))}}};
-    data["keep_alive"] = "2m";
-  }
-  QNetworkRequest req(
-      QUrl(QString("http://127.0.0.1:11434/api/") + (pull ? "pull" : "chat")));
-  req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                   QNetworkRequest::ManualRedirectPolicy);
-  req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-  req.setTransferTimeout(600000);
-  for (auto c : panel->findChildren<QComboBox *>())
-    c->setEnabled(false);
-  context->setReadOnly(true);
-  use->setEnabled(false);
-  job = net.post(req, QJsonDocument(data).toJson());
-  status->setText(t("Working…", "In Arbeit…"));
-  if (pull)
-    connect(job, &QNetworkReply::readyRead, this, [this] {
-      while (job && job->canReadLine()) {
-        auto obj = QJsonDocument::fromJson(job->readLine()).object();
-        job->setProperty("result",
-                         obj["error"].toString(obj["status"].toString()));
-        double total = obj["total"].toDouble();
-        status->setText(total > 0
-                            ? QString("%1 %").arg(int(
-                                  100 * obj["completed"].toDouble() / total))
-                            : job->property("result").toString().left(120));
-      }
-    });
-  connect(job, &QNetworkReply::finished, this, [=] {
-    auto reply = job.data();
-    job = nullptr;
-    reply->deleteLater();
-    if (!panel)
-      return;
-    for (auto c : panel->findChildren<QComboBox *>())
-      c->setEnabled(true);
-    context->setReadOnly(false);
-    use->setEnabled(true);
-    if (reply->error() == QNetworkReply::OperationCanceledError) {
-      status->setText(t("Stopped", "Gestoppt"));
-      return;
-    }
-    auto obj = QJsonDocument::fromJson(reply->readAll()).object();
-    if (reply->error() != QNetworkReply::NoError) {
-      status->setText(t("Start Ollama and download the selected model. ",
-                        "Ollama starten und Modell laden. ") +
-                      obj["error"].toString(reply->errorString()).left(160));
-      return;
-    }
-    if (pull) {
-      auto result = reply->property("result").toString();
-      status->setText(result == "success" ? t("Installed ", "Installiert ") + m
-                                          : result.left(120));
-      return;
-    }
-    QString answer = obj["message"].toObject()["content"].toString().trimmed();
-    if (answer.isEmpty() || obj["done_reason"] == "length") {
-      status->setText(t("Incomplete. Try less text.",
-                        "Unvollständig. Kürzeren Text versuchen."));
-      return;
-    }
-    if (source->toPlainText() != src || target->toPlainText() != dst) {
+    if (mode != "translate")
+      passage = QString::fromUtf8(
+          QJsonDocument(input).toJson(QJsonDocument::Compact));
+    auto key = id() + ":" + QString::number(index);
+    auto decision =
+        host->requestModelLoad(key, m, spec.bytes + 768LL * 1024 * 1024, "ram");
+    if (!decision.allowed) {
       status->setText(
-          t("Text changed. Retry.", "Text geändert. Erneut versuchen."));
+          decision.reason + " " +
+          t("Close other programs or try a smaller model.",
+            "Andere Programme schließen oder kleineres Modell wählen."));
       return;
     }
-    if (mode == "translate") {
-      if (answer.startsWith("<source>") && answer.endsWith("</source>"))
-        answer = answer.mid(8, answer.size() - 17).trimmed();
-      if (answer.isEmpty() ||
-          (use->isChecked() &&
-           (answer.contains("[…]") || answer.contains("[...]")) &&
-           !src.contains("[…]") && !src.contains("[...]"))) {
-        status->setText(
-            t("Possible extra context. Try again without context.",
-              "Möglicher Zusatztext. Ohne Kontext erneut versuchen."));
+    reservation = key;
+    busy(true);
+    status->setText(t("Working offline…", "Offline in Arbeit…"));
+    QElapsedTimer timer;
+    timer.start();
+    int threads = qBound(1, host->aiThreads(), 8);
+    worker = QThread::create(
+        [=] { result = generate(path, instruction, passage, threads, &stop); });
+    connect(worker, &QThread::finished, this, [=] {
+      auto answer = result;
+      result.clear();
+      worker->deleteLater();
+      worker = nullptr;
+      host->modelUnloaded(reservation);
+      reservation.clear();
+      busy(false);
+      if (!panel)
+        return;
+      if (stop) {
+        status->setText(t("Stopped", "Gestoppt"));
         return;
       }
-      target->selectAll();
-      target->insertPlainText(answer);
-      notes->clear();
-    } else
-      notes->setPlainText(answer);
-    status->setText(
-        m + " · " +
-        QString::number(obj["total_duration"].toDouble() / 1e9, 'f', 1) + " s");
-  });
+      if (answer.isEmpty()) {
+        status->setText(t("Incomplete. Try less text.",
+                          "Unvollständig. Kürzeren Text versuchen."));
+        return;
+      }
+      if (source->toPlainText() != src || target->toPlainText() != dst) {
+        status->setText(
+            t("Text changed. Retry.", "Text geändert. Erneut versuchen."));
+        return;
+      }
+      if (mode == "translate") {
+        if (answer.startsWith("<source>") && answer.endsWith("</source>"))
+          answer = answer.mid(8, answer.size() - 17).trimmed();
+        if (answer.isEmpty() ||
+            (use->isChecked() &&
+             (answer.contains("[…]") || answer.contains("[...]")) &&
+             !src.contains("[…]") && !src.contains("[...]"))) {
+          status->setText(
+              t("Possible extra context. Try again without context.",
+                "Möglicher Zusatztext. Ohne Kontext erneut versuchen."));
+          return;
+        }
+        target->selectAll();
+        target->insertPlainText(answer);
+        notes->clear();
+      } else
+        notes->setPlainText(answer);
+      status->setText(m + " · " +
+                      QString::number(timer.elapsed() / 1000.0, 'f', 1) + " s");
+    });
+    worker->start();
+  }
 }
 #include "plugin.moc"
